@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Real Chat</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+    height: 100vh;
+    max-height: 720px;
+    background: #1e293b;
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  header {
+    padding: 16px 20px;
+    background: #334155;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #475569;
+  }
+  header h1 { font-size: 16px; font-weight: 600; }
+  .status {
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #94a3b8;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #64748b;
+  }
+  .dot.online { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scroll-behavior: smooth;
+  }
+  .msg {
+    max-width: 75%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.4;
+    word-wrap: break-word;
+    animation: pop .2s ease;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg .name {
+    font-size: 11px;
+    font-weight: 600;
+    opacity: .7;
+    margin-bottom: 3px;
+    display: block;
+  }
+  .msg.me {
+    align-self: flex-end;
+    background: #3b82f6;
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.other {
+    align-self: flex-start;
+    background: #334155;
+    border-bottom-left-radius: 4px;
+  }
+  .msg.system {
+    align-self: center;
+    background: transparent;
+    color: #64748b;
+    font-size: 12px;
+    font-style: italic;
+  }
+
+  form {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    background: #334155;
+    border-top: 1px solid #475569;
+  }
+  input[type="text"] {
+    flex: 1;
+    padding: 12px 14px;
+    border-radius: 24px;
+    border: none;
+    background: #1e293b;
+    color: #e2e8f0;
+    font-size: 14px;
+    outline: none;
+  }
+  input[type="text"]::placeholder { color: #64748b; }
+  button {
+    padding: 0 18px;
+    border-radius: 24px;
+    border: none;
+    background: #3b82f6;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background .15s;
+  }
+  button:hover { background: #2563eb; }
+  button:disabled { background: #475569; cursor: not-allowed; }
+
+  #nameModal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+  }
+  #nameModal.hidden { display: none; }
+  .modal-box {
+    background: #1e293b;
+    padding: 28px;
+    border-radius: 16px;
+    width: 90%;
+    max-width: 320px;
+    text-align: center;
+  }
+  .modal-box h2 { font-size: 18px; margin-bottom: 16px; }
+  .modal-box input {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-size: 14px;
+    margin-bottom: 12px;
+    outline: none;
+  }
+  .modal-box button { width: 100%; padding: 12px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1>💬 Real Chat</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">connecting…</span></div>
+  </header>
+  <div id="messages"></div>
+  <form id="chatForm">
+    <input type="text" id="msgInput" placeholder="Type a message…" autocomplete="off" disabled />
+    <button type="submit" id="sendBtn" disabled>Send</button>
+  </form>
+</div>
+
+<div id="nameModal">
+  <div class="modal-box">
+    <h2>What's your name?</h2>
+    <input type="text" id="nameInput" placeholder="Enter name" maxlength="20" autofocus />
+    <button id="joinBtn">Join Chat</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script>
+(() => {
+  const ROOM = "js-chat-demo-7f3a9b"; // change to make a private room
+  const messagesEl = document.getElementById("messages");
+  const form = document.getElementById("chatForm");
+  const input = document.getElementById("msgInput");
+  const sendBtn = document.getElementById("sendBtn");
+  const dot = document.getElementById("dot");
+  const statusText = document.getElementById("statusText");
+  const modal = document.getElementById("nameModal");
+  const nameInput = document.getElementById("nameInput");
+  const joinBtn = document.getElementById("joinBtn");
+
+  let username = "";
+  let client = null;
+  const myId = Math.random().toString(36).slice(2, 10);
+
+  joinBtn.addEventListener("click", () => {
+    const name = nameInput.value.trim();
+    if (!name) return nameInput.focus();
+    username = name;
+    modal.classList.add("hidden");
+    connect();
+  });
+  nameInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") joinBtn.click();
+  });
+
+  function connect() {
+    const broker = "wss://broker.hivemq.com:8884/mqtt";
+    client = mqtt.connect(broker, {
+      clientId: "web_" + myId,
+      clean: true,
+      reconnectPeriod: 2000
+    });
+
+    client.on("connect", () => {
+      dot.classList.add("online");
+      statusText.textContent = "online";
+      input.disabled = false;
+      sendBtn.disabled = false;
+      input.focus();
+      client.subscribe(ROOM, () => {});
+      publish({ type: "join", user: username, id: myId });
+    });
+
+    client.on("reconnect", () => {
+      dot.classList.remove("online");
+      statusText.textContent = "reconnecting…";
+    });
+
+    client.on("close", () => {
+      dot.classList.remove("online");
+      statusText.textContent = "offline";
+    });
+
+    client.on("message", (topic, payload) => {
+      try {
+        const data = JSON.parse(payload.toString());
+        if (data.id === myId) return; // ignore own echo
+
+        if (data.type === "join") {
+          addSystem(`${data.user} joined`);
+        } else if (data.type === "leave") {
+          addSystem(`${data.user} left`);
+        } else if (data.type === "msg") {
+          addMessage(data.user, data.text, false);
+        }
+      } catch (e) { /* ignore malformed */ }
+    });
+
+    window.addEventListener("beforeunload", () => {
+      if (client && client.connected) {
+        publish({ type: "leave", user: username, id: myId });
+        client.end(true);
+      }
+    });
+  }
+
+  function publish(obj) {
+    if (!client || !client.connected) return;
+    client.publish(ROOM, JSON.stringify(obj));
+  }
+
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    addMessage(username, text, true);
+    publish({ type: "msg", user: username, text, id: myId });
+    input.value = "";
+    input.focus();
+  });
+
+  function addMessage(name, text, isMe) {
+    const el = document.createElement("div");
+    el.className = "msg " + (isMe ? "me" : "other");
+    const nameEl = document.createElement("span");
+    nameEl.className = "name";
+    nameEl.textContent = name;
+    const textEl = document.createElement("span");
+    textEl.textContent = text; // prevents XSS
+    el.appendChild(nameEl);
+    el.appendChild(textEl);
+    messagesEl.appendChild(el);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addSystem(text) {
+    const el = document.createElement("div");
+    el.className = "msg system";
+    el.textContent = text;
+    messagesEl.appendChild(el);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+})();
+</script>
+</body>
+</html>
