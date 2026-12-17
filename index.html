@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>XVYBZ CHAT APP</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f172a; color: #e2e8f0;
+    height: 100vh; display: flex; justify-content: center; align-items: center;
+  }
+  .app {
+    width: 100%; max-width: 480px; height: 100vh; max-height: 780px;
+    background: #1e293b; display: flex; flex-direction: column;
+    border-radius: 16px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  header {
+    padding: 14px 18px; background: #334155;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #475569;
+  }
+  header h1 { font-size: 16px; font-weight: 600; }
+  .status { font-size: 12px; display: flex; align-items: center; gap: 6px; color: #94a3b8; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+  .dot.online { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  .header-btns { display: flex; gap: 6px; }
+  .icon-btn {
+    background: transparent; border: 1px solid #475569; color: #e2e8f0;
+    padding: 5px 8px; border-radius: 8px; font-size: 14px; cursor: pointer;
+  }
+  .icon-btn.on { border-color: #22c55e; color: #22c55e; }
+  .icon-btn.clear { color: #f87171; font-size: 11px; }
+
+  #messages {
+    flex: 1; overflow-y: auto; padding: 14px;
+    display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth;
+  }
+  .msg {
+    max-width: 82%; padding: 9px 12px; border-radius: 16px;
+    font-size: 14px; line-height: 1.4; word-wrap: break-word;
+    animation: pop .2s ease;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .msg .name { font-size: 11px; font-weight: 600; opacity: .7; margin-bottom: 3px; display: block; }
+  .msg.me { align-self: flex-end; background: #3b82f6; color: white; border-bottom-right-radius: 4px; }
+  .msg.other { align-self: flex-start; background: #334155; border-bottom-left-radius: 4px; }
+  .msg.system { align-self: center; background: transparent; color: #64748b; font-size: 12px; font-style: italic; }
+  .msg audio { max-width: 220px; width: 100%; height: 40px; margin-top: 4px; outline: none; }
+  .msg .time { font-size: 10px; opacity: .6; display: block; margin-top: 3px; text-align: right; }
+
+  form {
+    display: flex; gap: 8px; padding: 10px; background: #334155;
+    border-top: 1px solid #475569; align-items: center;
+  }
+  input[type="text"] {
+    flex: 1; padding: 11px 14px; border-radius: 24px; border: none;
+    background: #1e293b; color: #e2e8f0; font-size: 14px; outline: none;
+  }
+  input[type="text"]::placeholder { color: #64748b; }
+  button.send {
+    padding: 0 16px; height: 42px; border-radius: 24px; border: none;
+    background: #3b82f6; color: white; font-weight: 600; cursor: pointer; font-size: 14px;
+  }
+  button.send:hover { background: #2563eb; }
+  button.mic {
+    width: 42px; height: 42px; border-radius: 50%; border: none;
+    background: #22c55e; color: white; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  button.mic.recording { background: #ef4444; animation: pulse 1s infinite; }
+  @keyframes pulse {
+    0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239,68,68,.6); }
+    50% { transform: scale(1.06); box-shadow: 0 0 0 10px rgba(239,68,68,0); }
+  }
+
+  #nameModal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.7);
+    display: flex; justify-content: center; align-items: center; z-index: 10;
+  }
+  #nameModal.hidden { display: none; }
+  .modal-box {
+    background: #1e293b; padding: 26px; border-radius: 16px;
+    width: 90%; max-width: 320px; text-align: center;
+  }
+  .modal-box h2 { font-size: 18px; margin-bottom: 16px; }
+  .modal-box input {
+    width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569;
+    background: #0f172a; color: #e2e8f0; font-size: 14px; margin-bottom: 12px; outline: none;
+  }
+  .modal-box button { width: 100%; padding: 12px; border-radius: 8px; border: none; background: #3b82f6; color: white; font-weight: 600; cursor: pointer; }
+
+  .rec-bar {
+    display: none; padding: 6px 14px; background: #7f1d1d; color: #fecaca;
+    font-size: 12px; text-align: center;
+  }
+  .rec-bar.show { display: block; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div>
+      <h1>🎙️ Voice Chat</h1>
+      <div class="status"><span class="dot" id="dot"></span><span id="statusText">connecting…</span></div>
+    </div>
+    <div class="header-btns">
+      <button class="icon-btn" id="notifBtn" title="Toggle notifications">🔕</button>
+      <button class="icon-btn clear" id="clearBtn">Clear</button>
+    </div>
+  </header>
+
+  <div class="rec-bar" id="recBar">● Recording… tap mic again to send</div>
+  <div id="messages"></div>
+
+  <form id="chatForm">
+    <button type="button" class="mic" id="micBtn" title="Record voice note">🎤</button>
+    <input type="text" id="msgInput" placeholder="Type a message…" autocomplete="off" disabled />
+    <button type="submit" class="send" id="sendBtn" disabled>Send</button>
+  </form>
+</div>
+
+<div id="nameModal">
+  <div class="modal-box">
+    <h2>What's your name?</h2>
+    <input type="text" id="nameInput" placeholder="Enter name" maxlength="20" autofocus />
+    <button id="joinBtn">Join Chat</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script>
+(() => {
+  const ROOM = "voice-chat-500k-room-9f2a";
+  const STORAGE_KEY = "voicechat_history_" + ROOM;
+  const CHUNK_SIZE = 60 * 1024;
+  const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
+  const MAX_RECORD_MS = 90000;
+
+  const messagesEl = document.getElementById("messages");
+  const form = document.getElementById("chatForm");
+  const input = document.getElementById("msgInput");
+  const sendBtn = document.getElementById("sendBtn");
+  const micBtn = document.getElementById("micBtn");
+  const dot = document.getElementById("dot");
+  const statusText = document.getElementById("statusText");
+  const modal = document.getElementById("nameModal");
+  const nameInput = document.getElementById("nameInput");
+  const joinBtn = document.getElementById("joinBtn");
+  const recBar = document.getElementById("recBar");
+  const clearBtn = document.getElementById("clearBtn");
+  const notifBtn = document.getElementById("notifBtn");
+
+  let username = "";
+  let client = null;
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let isRecording = false;
+  let recTimer = null;
+  let notifEnabled = false;
+  let swReg = null;
+  const myId = Math.random().toString(36).slice(2, 10);
+  const incoming = new Map();
+
+  // ---------- Notifications ----------
+  async function initNotifications() {
+    if (!("Notification" in window)) {
+      notifBtn.style.display = "none";
+      return;
+    }
+    // Register a tiny service worker (works on Android Chrome, avoids desktop-only error)
+    if ("serviceWorker" in navigator) {
+      try {
+        const swCode = `
+          self.addEventListener('notificationclick', e => {
+            e.notification.close();
+            e.waitUntil(clients.matchAll({type:'window'}).then(cs => {
+              if (cs.length) return cs[0].focus();
+              return clients.openWindow('/');
+            }));
+          });
+        `;
+        const blob = new Blob([swCode], { type: "application/javascript" });
+        const swUrl = URL.createObjectURL(blob);
+        swReg = await navigator.serviceWorker.register(swUrl);
+      } catch (e) { console.warn("SW fail", e); }
+    }
+    updateNotifBtn();
+  }
+
+  async function requestNotifPerm() {
+    if (!("Notification" in window)) return;
+    const perm = await Notification.requestPermission();
+    notifEnabled = perm === "granted";
+    updateNotifBtn();
+  }
+
+  function updateNotifBtn() {
+    if (notifEnabled) {
+      notifBtn.textContent = "🔔";
+      notifBtn.classList.add("on");
+      notifBtn.title = "Notifications ON";
+    } else {
+      notifBtn.textContent = "🔕";
+      notifBtn.classList.remove("on");
+      notifBtn.title = "Notifications OFF";
+    }
+  }
+
+  notifBtn.addEventListener("click", async () => {
+    if (notifEnabled) {
+      notifEnabled = false;
+      updateNotifBtn();
+    } else {
+      await requestNotifPerm();
+    }
+  });
+
+  function showNotification(title, body) {
+    if (!notifEnabled || Notification.permission !== "granted") return;
+    if (document.visibilityState === "visible") return; // only when tab hidden
+    try {
+      const opts = { body, icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>", tag: "chat-msg" };
+      if (swReg) swReg.showNotification(title, opts);
+      else new Notification(title, opts);
+    } catch (e) { console.warn("notif fail", e); }
+    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+  }
+
+  // ---------- localStorage ----------
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const list = JSON.parse(raw);
+      list.forEach(m => {
+        if (m.type === "msg") addMessageDOM(m.user, m.text, m.isMe, m.audio, m.time);
+        else if (m.type === "system") addSystemDOM(m.text);
+      });
+    } catch (e) { console.warn("history load fail", e); }
+  }
+
+  function saveMessage(msg) {
+    try {
+      let hist = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      hist.push(msg);
+      if (hist.length > 100) hist = hist.slice(-100);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(hist));
+    } catch (e) { console.warn("localStorage failed/full:", e); }
+  }
+
+  clearBtn.addEventListener("click", () => {
+    if (!confirm("Clear chat history on this phone?")) return;
+    localStorage.removeItem(STORAGE_KEY);
+    messagesEl.innerHTML = "";
+    addSystemDOM("History cleared");
+  });
+
+  // ---------- Join ----------
+  joinBtn.addEventListener("click", async () => {
+    const name = nameInput.value.trim();
+    if (!name) return nameInput.focus();
+    username = name;
+    modal.classList.add("hidden");
+    await initNotifications();
+    await requestNotifPerm();
+    loadHistory();
+    connect();
+  });
+  nameInput.addEventListener("keydown", e => { if (e.key === "Enter") joinBtn.click(); });
+
+  // ---------- MQTT ----------
+  function connect() {
+    const broker = "wss://broker.hivemq.com:8884/mqtt";
+    client = mqtt.connect(broker, {
+      clientId: "web_" + myId,
+      clean: true,
+      reconnectPeriod: 2000
+    });
+
+    client.on("connect", () => {
+      dot.classList.add("online");
+      statusText.textContent = "online";
+      input.disabled = false;
+      sendBtn.disabled = false;
+      input.focus();
+      client.subscribe(ROOM);
+      publish({ type: "join", user: username, id: myId });
+    });
+    client.on("reconnect", () => { dot.classList.remove("online"); statusText.textContent = "reconnecting…"; });
+    client.on("close", () => { dot.classList.remove("online"); statusText.textContent = "offline"; });
+
+    client.on("message", (topic, payload) => {
+      try {
+        const data = JSON.parse(payload.toString());
+        if (data.id === myId) return;
+
+        if (data.type === "join") {
+          addSystemDOM(`${data.user} joined`);
+          saveMessage({ type: "system", text: `${data.user} joined` });
+        } else if (data.type === "leave") {
+          addSystemDOM(`${data.user} left`);
+          saveMessage({ type: "system", text: `${data.user} left` });
+        } else if (data.type === "msg") {
+          addMessageDOM(data.user, data.text, false, data.audio, data.time);
+          saveMessage({ type: "msg", user: data.user, text: data.text, isMe: false, audio: data.audio, time: data.time });
+          if (data.audio) showNotification(data.user, "🎤 Voice note");
+          else showNotification(data.user, data.text);
+        } else if (data.type === "chunk") {
+          if (!incoming.has(data.audioId)) {
+            incoming.set(data.audioId, {
+              user: data.user, time: data.time, chunks: [], total: data.total, notified: false
+            });
+          }
+          incoming.get(data.audioId).chunks[data.index] = data.payload;
+          const entry = incoming.get(data.audioId);
+          if (entry.chunks.filter(Boolean).length === entry.total) {
+            const b64 = entry.chunks.join("");
+            incoming.delete(data.audioId);
+            addMessageDOM(entry.user, "", false, b64, entry.time);
+            saveMessage({ type: "msg", user: entry.user, text: "", isMe: false, audio: b64, time: entry.time });
+            if (!entry.notified) {
+              entry.notified = true;
+              showNotification(entry.user, "🎤 Voice note");
+            }
+          }
+        }
+      } catch (e) {}
+    });
+  }
+
+  function publish(obj) {
+    if (!client || !client.connected) return;
+    client.publish(ROOM, JSON.stringify(obj));
+  }
+
+  // ---------- Text ----------
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    const time = Date.now();
+    addMessageDOM(username, text, true, null, time);
+    saveMessage({ type: "msg", user: username, text, isMe: true, audio: null, time });
+    publish({ type: "msg", user: username, text, id: myId, time });
+    input.value = "";
+    input.focus();
+  });
+
+  // ---------- Voice ----------
+  micBtn.addEventListener("click", async () => {
+    if (!isRecording) await startRecording();
+    else stopRecording();
+  });
+
+  async function startRecording() {
+    if (!navigator.mediaDevices || !window.MediaRecorder) {
+      alert("Your browser does not support voice recording.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(audioChunks, { type: "audio/webm" });
+        if (blob.size > MAX_AUDIO_BYTES) {
+          alert("Voice note too large (max ~2MB).");
+          return;
+        }
+        const b64 = await blobToBase64(blob);
+        const time = Date.now();
+        addMessageDOM(username, "", true, b64, time);
+        saveMessage({ type: "msg", user: username, text: "", isMe: true, audio: b64, time });
+        sendChunkedAudio(b64, time);
+      };
+      mediaRecorder.start();
+      isRecording = true;
+      micBtn.classList.add("recording");
+      recBar.classList.add("show");
+      recTimer = setTimeout(() => stopRecording(), MAX_RECORD_MS);
+    } catch (err) {
+      alert("Microphone access denied: " + err.message);
+    }
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+    isRecording = false;
+    micBtn.classList.remove("recording");
+    recBar.classList.remove("show");
+    clearTimeout(recTimer);
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((res, rej) => {
+      const reader = new FileReader();
+      reader.onloadend = () => res(reader.result);
+      reader.onerror = rej;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function sendChunkedAudio(b64, time) {
+    const audioId = Math.random().toString(36).slice(2, 10);
+    const total = Math.ceil(b64.length / CHUNK_SIZE);
+    for (let i = 0; i < total; i++) {
+      const payload = b64.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+      publish({ type: "chunk", audioId, index: i, total, payload, user: username, id: myId, time });
+    }
+  }
+
+  // ---------- DOM ----------
+  function addMessageDOM(name, text, isMe, audioB64, time) {
+    const el = document.createElement("div");
+    el.className = "msg " + (isMe ? "me" : "other");
+    const nameEl = document.createElement("span");
+    nameEl.className = "name";
+    nameEl.textContent = name;
+    el.appendChild(nameEl);
+    if (text) {
+      const tEl = document.createElement("span");
+      tEl.textContent = text;
+      el.appendChild(tEl);
+    }
+    if (audioB64) {
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.src = audioB64;
+      el.appendChild(audio);
+    }
+    const timeEl = document.createElement("span");
+    timeEl.className = "time";
+    timeEl.textContent = new Date(time || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    el.appendChild(timeEl);
+    messagesEl.appendChild(el);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addSystemDOM(text) {
+    const el = document.createElement("div");
+    el.className = "msg system";
+    el.textContent = text;
+    messagesEl.appendChild(el);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+})();
+</script>
+</body>
+  </html>
