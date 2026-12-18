@@ -6,5 +6,5 @@
   <circle cx="230" cy="220" r="14" fill="#fff"/>
   <circle cx="282" cy="220" r="14" fill="#fff"/>
   <path d="M236 262 Q256 282 276 262" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round"/>
-<text x="500" y="500" fill="yellow">Designed by XVYBZ</text>
+<text x="50" y="500" fill="yellow">Designed by XVYBZ</text>
 </svg>
