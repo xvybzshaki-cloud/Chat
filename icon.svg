@@ -1,10 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="110" fill="#0f172a"/>
-  <circle cx="256" cy="230" r="90" fill="#3b82f6"/>
-  <rect x="180" y="300" width="152" height="120" rx="60" fill="#3b82f6"/>
-  <path d="M200 200 L256 150 L312 200" stroke="#fff" stroke-width="18" fill="none" stroke-linecap="round"/>
-  <circle cx="230" cy="220" r="14" fill="#fff"/>
-  <circle cx="282" cy="220" r="14" fill="#fff"/>
-  <path d="M236 262 Q256 282 276 262" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round"/>
-<text x="50" y="500" fill="yellow">Designed by XVYBZ</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#061a14"/>
+      <stop offset="100%" stop-color="#0b2b20"/>
+    </linearGradient>
+    <linearGradient id="sGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#25d366"/>
+      <stop offset="100%" stop-color="#00a884"/>
+    </linearGradient>
+  </defs>
+
+  <!-- App background -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- Speech bubble with green stroke -->
+  <path d="M116 140 C116 92 156 56 204 56 L308 56 C356 56 396 92 396 140 L396 268 C396 316 356 352 308 352 L248 352 L166 414 L184 352 L204 352 C156 352 116 316 116 268 Z"
+        fill="#0d3326" stroke="#25d366" stroke-width="14" stroke-linejoin="round"/>
+
+  <!-- Green letter S (custom path for clean look) -->
+  <path d="M312 150 C294 126 266 116 240 120 C204 126 184 154 188 184 C192 212 220 224 256 232 C290 240 320 254 324 284 C328 316 304 340 268 342 C232 344 204 330 188 304"
+        fill="none" stroke="url(#sGrad)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Slogan: Designed by Shakur in elegant serif italic -->
+  <text x="256" y="462"
+        font-family="Georgia, 'Times New Roman', serif"
+        font-style="italic"
+        font-weight="700"
+        font-size="34"
+        fill="#86efac"
+        text-anchor="middle"
+        letter-spacing="1.5">Designed by Shakur</text>
+
+  <!-- Thin accent line above slogan -->
+  <line x1="156" y1="424" x2="356" y2="424" stroke="#25d366" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
 </svg>
